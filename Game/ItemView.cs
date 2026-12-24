@@ -2,6 +2,7 @@ using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Core.Game.Extensions;
 using System.Diagnostics;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
+using Keen.Game2.Simulation.WorldObjects.Items;
 using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Components;
 using Keen.VRage.Core.Game.Systems;
@@ -53,6 +54,7 @@ internal static class ItemView
         _client = client;
         var news = Transit.Board;
         var (board, at) = (news.Items, news.At);
+        int most = Traffic.CopiesEach(board, MostModels);
         if (board.IsEmpty && Items.Count == 0 && Ships.Count == 0)
             return;
         _tick++;
@@ -65,20 +67,25 @@ internal static class ItemView
         }
 
         // the server ticks on its own: carry on smoothly between its reports, but not while the game is paused
-        float since = Math.Clamp((float)((Stopwatch.GetTimestamp() - at) / (double)Stopwatch.Frequency), 0, 0.1f);
+        float since = Math.Max((float)((Stopwatch.GetTimestamp() - at) / (double)Stopwatch.Frequency), 0);
+        bool paused = since > 0.25f;
+        since = Math.Min(since, 0.1f);
         foreach (var s in board)
         {
-            float now = s.Travelled + since * s.Speed;
+            float now = s.TravelledAt(news.Clock + since);
             if (!Items.TryGetValue(s.Id, out var item))
                 Items[s.Id] = item = new Moving { At = now };
-            else
+            else if (!paused)
             {
                 item.At += s.Speed * Frame;
                 float off = now - item.At;
                 item.At += Math.Abs(off) > 0.25f * s.Speed ? off : off * 0.15f;
             }
             item.LastUsed = _tick;
-            while (item.Copies.Count < s.Copies)
+            int copies = Math.Min(s.Copies, most);
+            for (; item.Copies.Count > copies; item.Copies.RemoveAt(item.Copies.Count - 1))
+                Remove(item.Copies[^1]);
+            while (item.Copies.Count < copies)
                 item.Copies.Add(null);
             for (int i = 0; i < item.Copies.Count; i++)
                 item.Copies[i] = Place(s, item.At - i * s.Gap, i, item.Copies[i]);
@@ -115,7 +122,7 @@ internal static class ItemView
             return shown;
         }
         Remove(shown);
-        if (_count >= MostModels || Models.Get(s.Item, here.Leg.Large) is not { } model)
+        if (_count >= MostModels || Models.Get((ItemDefinition)s.Item, here.Leg.Large) is not { } model)
             return null;
         var entity = RenderEngineComponent.Instance.RenderContracts.CreateModelEntity("Conveyor item", model, pose, ship.Root, RenderFlags.Visible);
         _count++;

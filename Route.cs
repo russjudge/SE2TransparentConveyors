@@ -64,8 +64,10 @@ public sealed class Route
 {
     public Leg[] Legs { get; }
     public float Length { get; }
+    /// <summary>The ships it crosses, each once.</summary>
+    public object[] Grids { get; }
 
-    public Route(Leg[] legs) => (Legs, Length) = (legs, legs.Sum(l => l.Length));
+    public Route(Leg[] legs) => (Legs, Length, Grids) = (legs, legs.Sum(l => l.Length), legs.Select(l => l.Grid).Distinct().ToArray());
 
     /// <summary>The leg at a distance along the route, and how far along it. Null before the start and past the end.</summary>
     public (Leg Leg, float Along)? At(float distance)

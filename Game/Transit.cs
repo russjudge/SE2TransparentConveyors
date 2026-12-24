@@ -21,9 +21,6 @@ using SE2Core;
 
 namespace SE2TransparentConveyors.Game;
 
-/// <summary>One stack on its way, as the drawing side sees it: never changes once handed over.</summary>
-internal sealed record Seen(long Id, ItemDefinition Item, Route Route, float Travelled, float Speed, int Copies, float Gap);
-
 /// <summary>
 /// Items on their way through glass (server side). A transfer whose route has glass on it takes the items out of the
 /// source at once and puts them in the destination when they have made the trip. What travels is in no inventory, so
@@ -31,36 +28,22 @@ internal sealed record Seen(long Id, ItemDefinition Item, Route Route, float Tra
 /// </summary>
 internal static class Transit
 {
-    private const int MostAtOnce = 300;
     private const double RouteGoodFor = 3.0;
 
-    private sealed class Shipment
-    {
-        public required long Id;
-        public required InventoryComponent From, To;
-        public required ItemStack Stack;
-        public required int? Slot;
-        public required Route Route;
-        public float Travelled, Speed, Gap;
-        public int Copies;
-        /// <summary>The last item of the stack has come out.</summary>
-        public bool Arrived => Travelled >= Route.Length + (Copies - 1) * Gap;
-    }
-
     private static readonly object Gate = new();
-    private static readonly List<Shipment> Moving = new();
+    private static readonly Traffic Moving = new();
+    private static readonly List<(Trip Trip, bool Broken)> Done = new();
     private static readonly Dictionary<(InventoryComponent, InventoryComponent, ItemDefinition), (Route? Route, double At)> Routes = new();
     private static Session? _server;
-    private static long _ids;
     private static bool _said;
     private static volatile bool _anyGlass;
     private static int _untilLook;
 
-    /// <summary>What is on its way, when (Stopwatch time) that was so, and where the ships are, whose server side the
-    /// drawing side can't read. Replaced whole, so another thread never sees half of it.</summary>
-    public sealed record State(ImmutableArray<Seen> Items, long At, ImmutableDictionary<object, (string? Name, WorldTransform At)> Ships)
+    /// <summary>What is on its way, the game time (Clock) and real time (At, Stopwatch) this was so, and where the ships
+    /// are, whose server side the drawing side can't read. Replaced whole, so another thread never sees half of it.</summary>
+    public sealed record State(ImmutableArray<Seen> Items, double Clock, long At, ImmutableDictionary<object, (string? Name, WorldTransform At)> Ships)
     {
-        public static readonly State Empty = new(ImmutableArray<Seen>.Empty, 0, ImmutableDictionary<object, (string?, WorldTransform)>.Empty);
+        public static readonly State Empty = new(ImmutableArray<Seen>.Empty, 0, 0, ImmutableDictionary<object, (string?, WorldTransform)>.Empty);
     }
 
     private static volatile State _board = State.Empty;
@@ -181,9 +164,7 @@ internal static class Transit
             var room = all.PerInventoryData[to.InventoryIndex];
             if (room.StackMax.HasValue)
                 return false;   // a container with numbered slots: leave those to the game
-            foreach (var s in Moving)
-                if (ReferenceEquals(s.To, to))
-                    room.MassCurrent += s.Stack.Amount * s.Stack.Definition.MassPerUnit;
+            room.MassCurrent += Moving.MassTo(to);
 
             var there = index is { } i ? from.CountItemAtIndex(i) : from.CountItem(item);
             var fits = InventoryDataExtensions.GetValidItemAmount(ref room, amount is { } a ? FixedPoint.Min(a, there) : there, item);
@@ -193,14 +174,7 @@ internal static class Transit
                 return true;
             }
 
-            // a steady trickle travels as one stack, not as hundreds of crumbs
             float gap = route.Legs[0].Large ? 0.95f : 0.32f;
-            var same = slot == null ? Moving.FindLast(s => ReferenceEquals(s.From, from) && ReferenceEquals(s.To, to) && s.Stack.Definition == item && s.Slot == null) : null;
-            if (same != null && !(same.Travelled < gap && ReferenceEquals(same.Route, route)))
-                same = null;
-            if (same == null && Moving.Count >= MostAtOnce)
-                return false;
-
             var taken = index is { } at ? from.RemoveItemByIndex(at, fits) : from.RemoveItemByDef(item, fits);
             if (taken is not { } stack || stack.Amount <= 0)
             {
@@ -208,19 +182,8 @@ internal static class Transit
                 return true;
             }
             var settings = ConveyorSettings.Current;
-            if (same != null && Equals(same.Stack.MetaData, stack.MetaData))
-            {
-                same.Stack = new ItemStack(item, same.Stack.Amount + stack.Amount, stack.MetaData);
-                same.Copies = CopiesOf(same.Stack.Amount, settings);
-            }
-            else
-            {
-                Moving.Add(new Shipment
-                {
-                    Id = ++_ids, From = from, To = to, Stack = stack, Slot = slot, Route = route, Gap = gap,
-                    Speed = Math.Max(settings.Speed, route.Length / settings.LongestTripSeconds), Copies = CopiesOf(stack.Amount, settings),
-                });
-            }
+            Moving.Send(from, to, item, stack.Amount, item.MassPerUnit, stack.MetaData, slot, route,
+                Math.Max(settings.Speed, route.Length / settings.LongestTripSeconds), gap, a => CopiesOf(a, settings));
             result = stack.Amount;
             if (!_said)
             {
@@ -235,12 +198,8 @@ internal static class Transit
 
     private static FixedPoint OnTheWay(InventoryComponent to, ItemDefinition item)
     {
-        FixedPoint sum = 0;
         lock (Gate)
-            foreach (var s in Moving)
-                if (ReferenceEquals(s.To, to) && s.Stack.Definition == item)
-                    sum += s.Stack.Amount;
-        return sum;
+            return Moving.AmountTo(to, item);
     }
 
     // ---- travelling and arriving ----
@@ -259,22 +218,16 @@ internal static class Transit
             }
             if (Moving.Count == 0 && Board.Items.IsEmpty)
                 return;
-            for (int i = Moving.Count - 1; i >= 0; i--)
-            {
-                var s = Moving[i];
-                s.Travelled += s.Speed * seconds;
-                bool broken = !s.Arrived && s.Route.At(s.Travelled) is { } here && !Alive((Entity)here.Leg.Block);
-                if (!s.Arrived && !broken && Alive(s.To.Entity))
-                    continue;
-                Moving.RemoveAt(i);
-                Finish(s, home: broken);
-            }
+            Done.Clear();
+            Moving.Step(seconds, c => Alive(((InventoryComponent)c).Entity), b => Alive((Entity)b), Done);
+            foreach (var (trip, broken) in Done)
+                Finish(trip, home: broken);
+            var (items, grids) = Moving.Look();
             var ships = ImmutableDictionary.CreateBuilder<object, (string?, WorldTransform)>();
-            foreach (var s in Moving)
-                foreach (var leg in s.Route.Legs)
-                    if (!ships.ContainsKey(leg.Grid) && leg.Grid is Entity grid && Alive(grid))
-                        ships[grid] = (grid.Get<CubeGridComponent>().DisplayName.RawText, grid.Data.GetWorldTransform());
-            _board = new State(Moving.Select(s => new Seen(s.Id, s.Stack.Definition, s.Route, s.Travelled, s.Speed, s.Copies, s.Gap)).ToImmutableArray(), Stopwatch.GetTimestamp(), ships.ToImmutable());
+            foreach (var g in grids)
+                if (g is Entity grid && Alive(grid))
+                    ships[g] = (grid.Get<CubeGridComponent>().DisplayName.RawText, grid.Data.GetWorldTransform());
+            _board = new State(items, Moving.Clock, Stopwatch.GetTimestamp(), ships.ToImmutable());
         }
     }
 
@@ -293,12 +246,8 @@ internal static class Transit
             if (Moving.Count == 0)
                 return;
             Log.Write($"{Moving.Count} stack(s) on their way delivered at once: {why}.");
-            while (Moving.Count > 0)
-            {
-                var s = Moving[^1];
-                Moving.RemoveAt(Moving.Count - 1);
-                Finish(s, home: false);
-            }
+            foreach (var trip in Moving.Empty())
+                Finish(trip, home: false);
             _board = State.Empty;
         }
     }
@@ -318,17 +267,18 @@ internal static class Transit
     }
 
     /// <summary>Into the destination; what doesn't fit goes back to the source; what fits nowhere floats.</summary>
-    private static void Finish(Shipment s, bool home)
+    private static void Finish(Trip s, bool home)
     {
-        var left = s.Stack;
-        left = Put(home ? s.From : s.To, left, home ? null : s.Slot);
-        left = Put(home ? s.To : s.From, left, null);
+        var (from, to) = ((InventoryComponent)s.From, (InventoryComponent)s.To);
+        var left = new ItemStack((ItemDefinition)s.Item, s.Amount, (IItemMetaData?)s.Meta);
+        left = Put(home ? from : to, left, home ? null : s.Slot);
+        left = Put(home ? to : from, left, null);
         if (left.Amount <= 0)
             return;
         try
         {
-            var leg = s.Route.At(s.Travelled)?.Leg ?? s.Route.Legs[^1];
-            var ship = new[] { (Entity)leg.Grid, s.To.Entity, s.From.Entity }.FirstOrDefault(Alive);
+            var leg = s.Seen.Route.At(s.Seen.TravelledAt(Moving.Clock))?.Leg ?? s.Seen.Route.Legs[^1];
+            var ship = new[] { (Entity)leg.Grid, to.Entity, from.Entity }.FirstOrDefault(Alive);
             if (ship == null || _server == null)
             {
                 Log.Write($"LOST {(float)left.Amount:0.##} x {left.Definition}: both ends and the conveyor are gone.");

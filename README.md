@@ -51,7 +51,9 @@ None.
 - Items on their way are delivered at once when the game saves, so nothing is lost if you quit mid-trip.
 - A world with these blocks opened without the plugin loses the blocks (the rest of the ship is fine).
 - They look dented when damaged, but don't break into pieces like the ordinary ones.
-- With more than 300 stacks on their way at once, further ones move instantly.
+- However much is on its way, all of it travels, but at most 400 items are drawn at once. When it gets busy each
+  stack shows fewer items, so that as many stacks as possible still show one.
+- Containers with a fixed number of slots still get their items at once, as in the unmodded game.
 - Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
 ## Logs

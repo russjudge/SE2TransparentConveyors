@@ -47,10 +47,25 @@ internal sealed class ItemModels
             if (_readThisTick)
                 return null;
             _readThisTick = true;
-            _read[item] = mesh = ModelOf(item) is { } file ? Read(file, item) : null;
+            _read[item] = null;   // if this one fails, don't try it again every tick
+            _read[item] = mesh = Try(item, () => ModelOf(item) is { } file ? Read(file, item) : null);
         }
-        var built = _ready[new Key(item, large)] = mesh != null ? Build(mesh, item, large, _size) : default;
+        var built = _ready[new Key(item, large)] = mesh != null ? Try(item, () => Build(mesh, item, large, _size)) : default;
         return built.IsValid ? built : null;
+    }
+
+    /// <summary>One item with an odd model stays invisible; the others are still drawn.</summary>
+    private static T? Try<T>(ItemDefinition item, Func<T?> make)
+    {
+        try
+        {
+            return make();
+        }
+        catch (Exception e)
+        {
+            Log.Write($"No model for {item}: {e.GetType().Name}: {e.Message}");
+            return default;
+        }
     }
 
     public void NextTick() => _readThisTick = false;
