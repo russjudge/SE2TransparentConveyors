@@ -1,0 +1,17 @@
+{
+ "$Bundles": {
+  "Game2": "2.3.0.1331",
+  "System.Runtime": "1.0.0.0",
+  "VRage": "2.3.0.1331"
+ },
+ "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.FunctionalBlockDefinitionObjectBuilder",
+ "$Value": {
+  "Guid": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e707",
+  "UIData": {
+   "Name": "Transparent Conveyor Cross Junction",
+   "Icon": "{G}9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e713"
+  },
+  "Recipe": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e709",
+  "BlockKind": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e70a"
+ }
+}

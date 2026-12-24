@@ -1,0 +1,20 @@
+{
+ "$Bundles": {
+  "Game2": "2.3.0.1331",
+  "System.Runtime": "1.0.0.0",
+  "VRage": "2.3.0.1331"
+ },
+ "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.BlockGroupDefinitionObjectBuilder",
+ "$Value": {
+  "Guid": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61ef01",
+  "Name": "Transparent Conveyors",
+  "Order": 250,
+  "Subcategories": [
+   {
+    "Key": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61ff01",
+    "Value": "359d7f24-e440-4da7-8f39-7440ca12f8ce"
+   }
+  ],
+  "BlockKinds": []
+ }
+}

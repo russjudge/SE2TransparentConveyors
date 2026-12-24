@@ -1,0 +1,63 @@
+{
+ "$Bundles": {
+  "Game2": "2.3.0.1331",
+  "System.Runtime": "1.0.0.0",
+  "VRage": "2.3.0.1331"
+ },
+ "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.ResourceDistribution.Conveyors.ConveyorComponentDefinitionObjectBuilder",
+ "$Value": {
+  "Guid": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e70b",
+  "ConveyorSubgraph": {
+   "Nodes": {
+    "_data": [
+     {
+      "Key": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61f770",
+      "Value": {
+       "ConnectedEdges": {
+        "_data": [
+         {
+          "Key": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61f760",
+          "Value": {
+           "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors.ConveyorSubgraphNode+ExternalEdge",
+           "Id": 0,
+           "DummyName": "ConveyorSmall_Front_01"
+          }
+         },
+         {
+          "Key": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61f761",
+          "Value": {
+           "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors.ConveyorSubgraphNode+ExternalEdge",
+           "Id": 1,
+           "DummyName": "ConveyorSmall_Back_01"
+          }
+         },
+         {
+          "Key": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61f762",
+          "Value": {
+           "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors.ConveyorSubgraphNode+ExternalEdge",
+           "Id": 2,
+           "DummyName": "ConveyorSmall_Left_01"
+          }
+         },
+         {
+          "Key": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61f763",
+          "Value": {
+           "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors.ConveyorSubgraphNode+ExternalEdge",
+           "Id": 3,
+           "DummyName": "ConveyorSmall_Right_01"
+          }
+         }
+        ]
+       },
+       "InventoryTags": {
+        "_data": []
+       },
+       "FilterTag": null,
+       "FilterOutputEdge": null
+      }
+     }
+    ]
+   }
+  }
+ }
+}

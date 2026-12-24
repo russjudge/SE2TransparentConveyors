@@ -1,0 +1,24 @@
+{
+ "$Bundles": {
+  "Game2": "2.3.0.1331",
+  "System.Runtime": "1.0.0.0",
+  "VRage": "2.3.0.1331"
+ },
+ "$Type": "Game2:Keen.Game2.Client.WorldObjects.CubeBlocks.Render.BlockMaterialSwapperDefinitionObjectBuilder",
+ "$Value": {
+  "Guid": "9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e008",
+  "WorkingReplacementModels": {
+   "$DeltaEncoded": true,
+   "Removed": [
+    "{G}ac60c6f9-4af7-4b16-9c30-4174d8afa768",
+    "{G}db2452b8-5a5e-4a59-a4dd-dc1c99ee5e2f",
+    "{G}755fd584-c261-41e1-bbd9-d7225a12d515"
+   ],
+   "Added": [
+    "{G}9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e010",
+    "{G}9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e011",
+    "{G}9c4f2a6e-31b8-4d75-8e0a-5b7d3c61e012"
+   ]
+  }
+ }
+}
