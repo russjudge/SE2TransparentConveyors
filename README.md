@@ -1,5 +1,7 @@
 # SE2TransparentConveyors
 
+Made with Claude Code.
+
 Space Engineers 2 prototype plugin. Conveyors made of glass: you see every item glide through
 them on its way.
 
