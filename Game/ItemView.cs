@@ -44,11 +44,13 @@ internal static class ItemView
     private static Session? _client;
     private static long _tick;
     private static int _count;
-    private static bool _said;
+    private static bool _said, _exiting;
 
     /// <summary>Every client tick, after it: the ships are where they will be drawn.</summary>
     public static void Tick(Session client)
     {
+        if (_exiting)
+            return;
         if (!ReferenceEquals(client, _client))
             Clear();
         _client = client;
@@ -184,10 +186,28 @@ internal static class ItemView
         foreach (var ship in Ships.Values)
             if (ship.Root.Id.IsValid)
                 ship.Root.Dispose();
+        Forget();
+    }
+
+    private static void Forget()
+    {
         Items.Clear();
         Ships.Clear();
         _count = 0;
         _client = null;
+    }
+
+    /// <summary>The game is about to quit. The renderer still listens now; soon it is closed, and then giving the models
+    /// back crashes the game, and so does not having given them back.</summary>
+    public static void Exit()
+    {
+        if (_exiting)
+            return;
+        _exiting = true;
+        int models = Models.Count;
+        Leave();
+        if (models > 0)
+            Log.Write($"The game is quitting: {models} item models given back.");
     }
 
     /// <summary>The world was left, or drawing is switched off.</summary>
@@ -195,6 +215,14 @@ internal static class ItemView
     {
         if (_client == null)
             return;
+        if (RenderEngineComponent.Instance is not { CommandBuffer.IsCommitted: false })
+        {
+            // Too late to tell the renderer anything (see Exit), so just forget them.
+            Forget();
+            Models.Forget(-1);
+            Log.Write("The renderer was closed before the items were cleaned up.");
+            return;
+        }
         Clear();
         Models.Clear(-1);
     }

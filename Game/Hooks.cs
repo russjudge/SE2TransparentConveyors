@@ -1,4 +1,6 @@
+using Keen.VRage.Core;
 using Keen.VRage.DCS.Scenes;
+using Keen.VRage.Library.Utils;
 using SE2Core;
 
 namespace SE2TransparentConveyors.Game;
@@ -22,6 +24,11 @@ internal static class Hooks
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump).</summary>
     public static void Tick()
     {
+        if (!_watchingExit)
+        {
+            _watchingExit = true;
+            Singleton<VRageCore>.Instance.OnApplicationExiting += OnExit;
+        }
         var file = Path.Combine(Path.GetDirectoryName(typeof(Hooks).Assembly.Location) ?? AppContext.BaseDirectory, "settings.json");
         if (ConveyorSettings.Refresh(file) is { } news)
             Log.Write(news);
@@ -31,6 +38,15 @@ internal static class Hooks
             Transit.Forget(null);
         else if (!Travel.On)
             Transit.DeliverAll("the feature is off");
+    }
+
+    private static bool _watchingExit;
+
+    /// <summary>The game's own announcement that it quits, before it takes anything apart. Must never stop it from quitting.</summary>
+    private static void OnExit()
+    {
+        try { ItemView.Exit(); }
+        catch (Exception e) { Log.Write($"Cleaning up at exit failed: {e.Message}"); }
     }
 
     /// <summary>Every scene tick (client, server and others). Must stay cheap for scenes that aren't ours.</summary>

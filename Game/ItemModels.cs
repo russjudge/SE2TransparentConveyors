@@ -78,6 +78,13 @@ internal sealed class ItemModels
         foreach (var m in _ready.Values)
             if (m.IsValid)
                 m.Dispose();
+        Forget(size);
+    }
+
+    public int Count => _ready.Values.Count(m => m.IsValid);
+
+    public void Forget(float size)
+    {
         _ready.Clear();
         _size = size;
     }
